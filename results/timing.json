@@ -1,0 +1,45 @@
+{
+  "environment": {
+    "python": "3.13.18",
+    "implementation": "CPython",
+    "system": "Linux",
+    "release": "6.18.44-fc-v1252",
+    "machine": "x86_64",
+    "processor": "x86_64",
+    "cpu_count": 2
+  },
+  "design": {
+    "batches": 5,
+    "repetitions_per_batch": 200,
+    "warmup_sets": 50,
+    "requirements": 10
+  },
+  "ms_per_requirement": {
+    "median": 0.06717709999861654,
+    "q1": 0.05866875000037908,
+    "q3": 0.07614155000226219,
+    "min": 0.05376819999582949,
+    "max": 1.9210899000086101,
+    "batch_medians": [
+      0.07512200000405755,
+      0.08688964999237214,
+      0.06325419999484438,
+      0.06419890000302075,
+      0.05774890000225241
+    ]
+  },
+  "ms_projection": {
+    "median": 2.307755999993333,
+    "q1": 2.116986500055873,
+    "q3": 2.673443000048792,
+    "n": 200
+  },
+  "ms_per_decision_incl_projection": 0.2979526999979498,
+  "ms_per_set_of_ten": {
+    "median": 0.6717709999861654,
+    "q1": 0.5866875000037908,
+    "q3": 0.7614155000226219
+  },
+  "checker": "reo_checker.py",
+  "policy": "ecre-policy-1.0.0"
+}

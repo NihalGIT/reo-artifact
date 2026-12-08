@@ -1,0 +1,321 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix reo: <http://re-environment-onto.org/ontology#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix ob: <http://re-environment-onto.org/shapes/obligations#> .
+
+ob: a owl:Ontology ; sh:declare
+  [ sh:prefix "reo" ; sh:namespace "http://re-environment-onto.org/ontology#"^^xsd:anyURI ] ,
+  [ sh:prefix "rdf" ; sh:namespace "http://www.w3.org/1999/02/22-rdf-syntax-ns#"^^xsd:anyURI ] ,
+  [ sh:prefix "rdfs" ; sh:namespace "http://www.w3.org/2000/01/rdf-schema#"^^xsd:anyURI ] ,
+  [ sh:prefix "xsd" ; sh:namespace "http://www.w3.org/2001/XMLSchema#"^^xsd:anyURI ] .
+
+ob:RequirementObligationShape a sh:NodeShape ; sh:targetClass reo:Requirement ;
+  sh:sparql [ a sh:SPARQLConstraint ; sh:prefixes ob: ; sh:severity sh:Violation ;
+    sh:message "[ND] ND-anchor" ;
+    sh:select """SELECT $this WHERE { FILTER NOT EXISTS {  $this a reo:Requirement ; reo:hasSeedGoal ?s ; reo:assessedInContext ?x .
+  ?s rdf:type/rdfs:subClassOf* reo:Goal . ?x rdf:type/rdfs:subClassOf* reo:Context .  } }""" ] ;
+  sh:sparql [ a sh:SPARQLConstraint ; sh:prefixes ob: ; sh:severity sh:Violation ;
+    sh:message "[IL] IL-illformed" ;
+    sh:select """SELECT DISTINCT $this WHERE {  $this a reo:Requirement .
+ { FILTER(?p IN (reo:requirementId, reo:requirementText, reo:hasSeedGoal, reo:assessedInContext, reo:hasResponsibleActor, reo:requiresAuthorityOf, reo:usesInteraction, reo:expectsInteractionSource, reo:requiresProtocol))
+   $this ?p ?v1, ?v2 . FILTER(!sameTerm(?v1, ?v2)) }
+ UNION { FILTER(?p IN (reo:hasSeedGoal, reo:assessedInContext, reo:hasResponsibleActor, reo:requiresAuthorityOf, reo:usesInteraction, reo:expectsInteractionSource, reo:performsAction, reo:refersToConcept, reo:refersToProperty, reo:declaresHardConstraint, reo:declaresSoftConstraint))
+         $this ?p ?v . FILTER(!isIRI(?v)) }
+ UNION { FILTER(?p IN (reo:requirementId, reo:requirementText)) $this ?p ?v . FILTER(!isLiteral(?v)) }
+ UNION { $this reo:requiresProtocol ?v . FILTER(!isLiteral(?v) || datatype(?v) != xsd:boolean) }
+ }""" ] ;
+  sh:sparql [ a sh:SPARQLConstraint ; sh:prefixes ob: ; sh:severity sh:Violation ;
+    sh:message "[NR] NR-norefs" ;
+    sh:select """SELECT $this WHERE { FILTER NOT EXISTS { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf|reo:performsAction|reo:refersToConcept|reo:refersToProperty|reo:usesInteraction|reo:expectsInteractionSource) ?e } }""" ] ;
+  sh:sparql [ a sh:SPARQLConstraint ; sh:prefixes ob: ; sh:severity sh:Violation ;
+    sh:message "[H] O1-O6-fail" ;
+    sh:select """SELECT DISTINCT $this ?value WHERE {  $this a reo:Requirement .
+ { $this reo:hasResponsibleActor ?a . FILTER NOT EXISTS { ?a rdf:type/rdfs:subClassOf* reo:Actor } BIND("actor-undefined" AS ?value) }
+ UNION { $this reo:hasResponsibleActor ?a . ?a rdf:type/rdfs:subClassOf* reo:Actor .
+          FILTER NOT EXISTS { $this reo:assessedInContext ?x . ?x reo:hasActiveActor ?a }
+          FILTER NOT EXISTS { $this reo:hasSeedGoal ?s0 . ?s0 reo:refines* ?lg . ?lg rdf:type/rdfs:subClassOf* reo:Goal . ?a reo:isResponsibleFor ?lg } BIND("actor-not-participating" AS ?value) }
+ UNION { $this reo:performsAction ?act . FILTER NOT EXISTS { ?act rdf:type/rdfs:subClassOf* reo:Action } BIND("action-undefined" AS ?value) }
+ UNION { $this reo:hasResponsibleActor ?a ; reo:performsAction ?act . ?a rdf:type/rdfs:subClassOf* reo:Actor .
+          ?act rdf:type/rdfs:subClassOf* reo:Action . FILTER NOT EXISTS { ?a reo:hasCapability ?act } BIND("lacks-capability" AS ?value) }
+ UNION { $this reo:requiresAuthorityOf ?h . FILTER NOT EXISTS { ?h rdf:type/rdfs:subClassOf* reo:Actor } BIND("holder-undefined" AS ?value) }
+ UNION { $this reo:requiresAuthorityOf ?h . ?h rdf:type/rdfs:subClassOf* reo:Actor .
+          FILTER NOT EXISTS { ?h reo:authorityLevel ?av FILTER(STRLEN(STR(?av)) > 0) } BIND("holder-no-authority" AS ?value) }
+ UNION { $this reo:refersToConcept ?k . FILTER NOT EXISTS { ?k rdf:type/rdfs:subClassOf* reo:DomainConcept } BIND("concept-undefined" AS ?value) }
+ UNION { $this reo:refersToProperty ?p . FILTER NOT EXISTS { ?p rdf:type/rdfs:subClassOf* reo:DomainProperty } BIND("property-undefined" AS ?value) }
+ UNION { $this reo:refersToProperty ?p . ?p rdf:type/rdfs:subClassOf* reo:DomainProperty .
+          FILTER NOT EXISTS { $this reo:refersToConcept ?k . ?k rdf:type/rdfs:subClassOf* reo:DomainConcept . ?k reo:hasProperty ?p }
+          BIND("property-not-owned" AS ?value) }
+ UNION { $this reo:usesInteraction ?i . FILTER NOT EXISTS { ?i rdf:type/rdfs:subClassOf* reo:Interaction } BIND("interaction-undefined" AS ?value) }
+ UNION { $this reo:usesInteraction ?i ; reo:hasResponsibleActor ?a . ?i rdf:type/rdfs:subClassOf* reo:Interaction .
+          FILTER NOT EXISTS { ?i reo:hasSource ?a } FILTER NOT EXISTS { ?i reo:hasTarget ?a } FILTER NOT EXISTS { ?i reo:hasSource ?xs1, ?xs2 FILTER(?xs1 != ?xs2) } FILTER NOT EXISTS { ?i reo:hasTarget ?xt1, ?xt2 FILTER(?xt1 != ?xt2) } BIND("actor-not-endpoint" AS ?value) }
+ UNION { $this reo:usesInteraction ?i ; reo:expectsInteractionSource ?es . ?i rdf:type/rdfs:subClassOf* reo:Interaction .
+          FILTER NOT EXISTS { ?i reo:hasSource ?es } FILTER NOT EXISTS { ?i reo:hasSource ?xs1, ?xs2 FILTER(?xs1 != ?xs2) } FILTER NOT EXISTS { ?i reo:hasTarget ?xt1, ?xt2 FILTER(?xt1 != ?xt2) } BIND("wrong-direction" AS ?value) }
+ UNION { $this reo:usesInteraction ?i ; reo:refersToConcept ?k0 . ?i rdf:type/rdfs:subClassOf* reo:Interaction .
+          FILTER NOT EXISTS { $this reo:refersToConcept ?k1 . ?i reo:exchangesData ?k1 } BIND("no-data-overlap" AS ?value) }
+ UNION { $this reo:usesInteraction ?i ; reo:requiresProtocol true . ?i rdf:type/rdfs:subClassOf* reo:Interaction .
+          FILTER NOT EXISTS { ?i reo:protocol ?pv FILTER(STRLEN(STR(?pv)) > 0) } BIND("no-protocol" AS ?value) }
+ }""" ] ;
+  sh:sparql [ a sh:SPARQLConstraint ; sh:prefixes ob: ; sh:severity sh:Violation ;
+    sh:message "[U] O2-O6-undecidable" ;
+    sh:select """SELECT DISTINCT $this ?value WHERE {  $this a reo:Requirement .
+ { $this reo:performsAction ?act . ?act rdf:type/rdfs:subClassOf* reo:Action .
+   FILTER NOT EXISTS { $this reo:hasResponsibleActor ?a } BIND("capability-no-actor" AS ?value) }
+ UNION { { $this reo:expectsInteractionSource ?s } UNION { $this reo:requiresProtocol true }
+   FILTER NOT EXISTS { $this reo:usesInteraction ?i } BIND("no-interaction" AS ?value) }
+ }""" ] ;
+  sh:sparql [ a sh:SPARQLConstraint ; sh:prefixes ob: ; sh:severity sh:Violation ;
+    sh:message "[H] O7-hard-fail" ;
+    sh:select """SELECT DISTINCT $this (?c AS ?value) WHERE {  $this a reo:Requirement .
+ { 
+  { $this reo:declaresHardConstraint ?c } UNION { $this reo:declaresSoftConstraint ?c }
+  UNION { $this reo:assessedInContext ?ax . ?ax reo:hasActiveConstraint ?c }
+  UNION { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf) ?aa .
+           ?aa rdf:type/rdfs:subClassOf* reo:Actor . ?aa reo:isSubjectTo ?c }
+  UNION { $this reo:usesInteraction ?ai . ?ai rdf:type/rdfs:subClassOf* reo:Interaction . ?ai reo:governedBy ?c }
+  UNION { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf|reo:performsAction|reo:refersToConcept|reo:refersToProperty|reo:usesInteraction|reo:expectsInteractionSource) ?ae . ?c reo:appliesTo ?ae . ?c rdf:type/rdfs:subClassOf* reo:Constraint }
+  UNION { $this reo:hasSeedGoal ?as0 . ?as0 reo:refines* ?ag . ?ag rdf:type/rdfs:subClassOf* reo:Goal .
+           ?c reo:appliesTo ?ag . ?c rdf:type/rdfs:subClassOf* reo:Constraint }
+ }
+ 
+  OPTIONAL { ?c reo:enforcementLevel ?enf . ?c rdf:type/rdfs:subClassOf* reo:Constraint
+             FILTER NOT EXISTS { ?c reo:enforcementLevel ?enf2 FILTER(?enf2 != ?enf) } }
+  BIND(EXISTS { ?c ?cfp ?cv1, ?cv2 . FILTER(?cv1 != ?cv2)
+                FILTER(?cfp IN (reo:enforcementLevel, reo:validatorKey, reo:formalExpression)) } AS ?cconflict)
+  BIND(IF(?cconflict, "hard",
+       IF(BOUND(?enf), IF(LCASE(STR(?enf)) = "soft", "soft", "hard"),
+          IF(EXISTS { $this reo:declaresSoftConstraint ?c }, "soft", "hard"))) AS ?level)
+
+ OPTIONAL { ?c reo:validatorKey ?key }
+ OPTIONAL { ?c reo:formalExpression ?fx }
+ BIND(STRBEFORE(COALESCE(STR(?fx), ""), " →") AS ?ant0)
+ BIND(IF(CONTAINS(?ant0, "("), STRBEFORE(?ant0, "("), ?ant0) AS ?ant)
+ BIND(STRAFTER(COALESCE(STR(?fx), ""), "actor.authority = ") AS ?required)
+ BIND(EXISTS { $this reo:performsAction ?ta . ?ta rdfs:label ?tl . FILTER(STR(?tl) = ?ant) } AS ?triggered)
+ OPTIONAL { $this reo:requiresAuthorityOf ?h0 }
+ OPTIONAL { $this reo:hasResponsibleActor ?h1 }
+ BIND(COALESCE(?h0, ?h1) AS ?holder)
+ OPTIONAL { $this reo:assessedInContext ?cx }
+ BIND(
+  IF(NOT EXISTS { ?c rdf:type/rdfs:subClassOf* reo:Constraint }, "unchecked",
+  IF(?cconflict, "unchecked",
+  IF(EXISTS { $this reo:performsAction ?ca . ?ca rdfs:label ?cl1, ?cl2 . FILTER(?cl1 != ?cl2) }, "unchecked",
+  IF(!BOUND(?key) || !(STR(?key) IN ("authority-equals", "consent-or-exception")), "unchecked",
+  IF(STR(?key) = "authority-equals",
+     IF(STRLEN(?ant) = 0 || STRLEN(?required) = 0, "unchecked",
+     IF(!?triggered, "not_triggered",
+     IF(NOT EXISTS { ?holder rdf:type/rdfs:subClassOf* reo:Actor }, "fail",
+     IF(EXISTS { ?holder reo:authorityLevel ?x1, ?x2 FILTER(?x1 != ?x2) }, "unchecked",
+     IF(EXISTS { ?holder reo:authorityLevel ?av FILTER(STR(?av) = ?required) }, "pass", "fail"))))),
+     IF(STRLEN(?ant) = 0, "unchecked",
+     IF(!?triggered, "not_triggered",
+     IF(EXISTS { ?c reo:hasException ?cx } || EXISTS { ?cx reo:contextProperty "consent_obtained=true" }, "pass", "fail"))))))))
+  AS ?outcome)
+ FILTER(?level = "hard" && ?outcome = "fail") }""" ] ;
+  sh:sparql [ a sh:SPARQLConstraint ; sh:prefixes ob: ; sh:severity sh:Violation ;
+    sh:message "[U] O7-hard-unchecked" ;
+    sh:select """SELECT DISTINCT $this (?c AS ?value) WHERE {  $this a reo:Requirement .
+ { 
+  { $this reo:declaresHardConstraint ?c } UNION { $this reo:declaresSoftConstraint ?c }
+  UNION { $this reo:assessedInContext ?ax . ?ax reo:hasActiveConstraint ?c }
+  UNION { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf) ?aa .
+           ?aa rdf:type/rdfs:subClassOf* reo:Actor . ?aa reo:isSubjectTo ?c }
+  UNION { $this reo:usesInteraction ?ai . ?ai rdf:type/rdfs:subClassOf* reo:Interaction . ?ai reo:governedBy ?c }
+  UNION { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf|reo:performsAction|reo:refersToConcept|reo:refersToProperty|reo:usesInteraction|reo:expectsInteractionSource) ?ae . ?c reo:appliesTo ?ae . ?c rdf:type/rdfs:subClassOf* reo:Constraint }
+  UNION { $this reo:hasSeedGoal ?as0 . ?as0 reo:refines* ?ag . ?ag rdf:type/rdfs:subClassOf* reo:Goal .
+           ?c reo:appliesTo ?ag . ?c rdf:type/rdfs:subClassOf* reo:Constraint }
+ }
+ 
+  OPTIONAL { ?c reo:enforcementLevel ?enf . ?c rdf:type/rdfs:subClassOf* reo:Constraint
+             FILTER NOT EXISTS { ?c reo:enforcementLevel ?enf2 FILTER(?enf2 != ?enf) } }
+  BIND(EXISTS { ?c ?cfp ?cv1, ?cv2 . FILTER(?cv1 != ?cv2)
+                FILTER(?cfp IN (reo:enforcementLevel, reo:validatorKey, reo:formalExpression)) } AS ?cconflict)
+  BIND(IF(?cconflict, "hard",
+       IF(BOUND(?enf), IF(LCASE(STR(?enf)) = "soft", "soft", "hard"),
+          IF(EXISTS { $this reo:declaresSoftConstraint ?c }, "soft", "hard"))) AS ?level)
+
+ OPTIONAL { ?c reo:validatorKey ?key }
+ OPTIONAL { ?c reo:formalExpression ?fx }
+ BIND(STRBEFORE(COALESCE(STR(?fx), ""), " →") AS ?ant0)
+ BIND(IF(CONTAINS(?ant0, "("), STRBEFORE(?ant0, "("), ?ant0) AS ?ant)
+ BIND(STRAFTER(COALESCE(STR(?fx), ""), "actor.authority = ") AS ?required)
+ BIND(EXISTS { $this reo:performsAction ?ta . ?ta rdfs:label ?tl . FILTER(STR(?tl) = ?ant) } AS ?triggered)
+ OPTIONAL { $this reo:requiresAuthorityOf ?h0 }
+ OPTIONAL { $this reo:hasResponsibleActor ?h1 }
+ BIND(COALESCE(?h0, ?h1) AS ?holder)
+ OPTIONAL { $this reo:assessedInContext ?cx }
+ BIND(
+  IF(NOT EXISTS { ?c rdf:type/rdfs:subClassOf* reo:Constraint }, "unchecked",
+  IF(?cconflict, "unchecked",
+  IF(EXISTS { $this reo:performsAction ?ca . ?ca rdfs:label ?cl1, ?cl2 . FILTER(?cl1 != ?cl2) }, "unchecked",
+  IF(!BOUND(?key) || !(STR(?key) IN ("authority-equals", "consent-or-exception")), "unchecked",
+  IF(STR(?key) = "authority-equals",
+     IF(STRLEN(?ant) = 0 || STRLEN(?required) = 0, "unchecked",
+     IF(!?triggered, "not_triggered",
+     IF(NOT EXISTS { ?holder rdf:type/rdfs:subClassOf* reo:Actor }, "fail",
+     IF(EXISTS { ?holder reo:authorityLevel ?x1, ?x2 FILTER(?x1 != ?x2) }, "unchecked",
+     IF(EXISTS { ?holder reo:authorityLevel ?av FILTER(STR(?av) = ?required) }, "pass", "fail"))))),
+     IF(STRLEN(?ant) = 0, "unchecked",
+     IF(!?triggered, "not_triggered",
+     IF(EXISTS { ?c reo:hasException ?cx } || EXISTS { ?cx reo:contextProperty "consent_obtained=true" }, "pass", "fail"))))))))
+  AS ?outcome)
+ FILTER(?level = "hard" && ?outcome = "unchecked") }""" ] ;
+  sh:sparql [ a sh:SPARQLConstraint ; sh:prefixes ob: ; sh:severity sh:Info ;
+    sh:message "[S] O7-soft" ;
+    sh:select """SELECT DISTINCT $this (?c AS ?value) WHERE {  $this a reo:Requirement .
+ { 
+  { $this reo:declaresHardConstraint ?c } UNION { $this reo:declaresSoftConstraint ?c }
+  UNION { $this reo:assessedInContext ?ax . ?ax reo:hasActiveConstraint ?c }
+  UNION { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf) ?aa .
+           ?aa rdf:type/rdfs:subClassOf* reo:Actor . ?aa reo:isSubjectTo ?c }
+  UNION { $this reo:usesInteraction ?ai . ?ai rdf:type/rdfs:subClassOf* reo:Interaction . ?ai reo:governedBy ?c }
+  UNION { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf|reo:performsAction|reo:refersToConcept|reo:refersToProperty|reo:usesInteraction|reo:expectsInteractionSource) ?ae . ?c reo:appliesTo ?ae . ?c rdf:type/rdfs:subClassOf* reo:Constraint }
+  UNION { $this reo:hasSeedGoal ?as0 . ?as0 reo:refines* ?ag . ?ag rdf:type/rdfs:subClassOf* reo:Goal .
+           ?c reo:appliesTo ?ag . ?c rdf:type/rdfs:subClassOf* reo:Constraint }
+ }
+ 
+  OPTIONAL { ?c reo:enforcementLevel ?enf . ?c rdf:type/rdfs:subClassOf* reo:Constraint
+             FILTER NOT EXISTS { ?c reo:enforcementLevel ?enf2 FILTER(?enf2 != ?enf) } }
+  BIND(EXISTS { ?c ?cfp ?cv1, ?cv2 . FILTER(?cv1 != ?cv2)
+                FILTER(?cfp IN (reo:enforcementLevel, reo:validatorKey, reo:formalExpression)) } AS ?cconflict)
+  BIND(IF(?cconflict, "hard",
+       IF(BOUND(?enf), IF(LCASE(STR(?enf)) = "soft", "soft", "hard"),
+          IF(EXISTS { $this reo:declaresSoftConstraint ?c }, "soft", "hard"))) AS ?level)
+
+ OPTIONAL { ?c reo:validatorKey ?key }
+ OPTIONAL { ?c reo:formalExpression ?fx }
+ BIND(STRBEFORE(COALESCE(STR(?fx), ""), " →") AS ?ant0)
+ BIND(IF(CONTAINS(?ant0, "("), STRBEFORE(?ant0, "("), ?ant0) AS ?ant)
+ BIND(STRAFTER(COALESCE(STR(?fx), ""), "actor.authority = ") AS ?required)
+ BIND(EXISTS { $this reo:performsAction ?ta . ?ta rdfs:label ?tl . FILTER(STR(?tl) = ?ant) } AS ?triggered)
+ OPTIONAL { $this reo:requiresAuthorityOf ?h0 }
+ OPTIONAL { $this reo:hasResponsibleActor ?h1 }
+ BIND(COALESCE(?h0, ?h1) AS ?holder)
+ OPTIONAL { $this reo:assessedInContext ?cx }
+ BIND(
+  IF(NOT EXISTS { ?c rdf:type/rdfs:subClassOf* reo:Constraint }, "unchecked",
+  IF(?cconflict, "unchecked",
+  IF(EXISTS { $this reo:performsAction ?ca . ?ca rdfs:label ?cl1, ?cl2 . FILTER(?cl1 != ?cl2) }, "unchecked",
+  IF(!BOUND(?key) || !(STR(?key) IN ("authority-equals", "consent-or-exception")), "unchecked",
+  IF(STR(?key) = "authority-equals",
+     IF(STRLEN(?ant) = 0 || STRLEN(?required) = 0, "unchecked",
+     IF(!?triggered, "not_triggered",
+     IF(NOT EXISTS { ?holder rdf:type/rdfs:subClassOf* reo:Actor }, "fail",
+     IF(EXISTS { ?holder reo:authorityLevel ?x1, ?x2 FILTER(?x1 != ?x2) }, "unchecked",
+     IF(EXISTS { ?holder reo:authorityLevel ?av FILTER(STR(?av) = ?required) }, "pass", "fail"))))),
+     IF(STRLEN(?ant) = 0, "unchecked",
+     IF(!?triggered, "not_triggered",
+     IF(EXISTS { ?c reo:hasException ?cx } || EXISTS { ?cx reo:contextProperty "consent_obtained=true" }, "pass", "fail"))))))))
+  AS ?outcome)
+ FILTER(?level = "soft" && ?outcome IN ("fail", "unchecked")) }""" ] ;
+  sh:sparql [ a sh:SPARQLConstraint ; sh:prefixes ob: ; sh:severity sh:Warning ;
+    sh:message "[O] O8-blocking-open" ;
+    sh:select """SELECT DISTINCT $this (?u AS ?value) WHERE { ?u rdf:type/rdfs:subClassOf* reo:Uncertainty . ?u reo:blocks ?lg . $this reo:hasSeedGoal ?s0 . ?s0 reo:refines* ?lg . ?lg rdf:type/rdfs:subClassOf* reo:Goal . FILTER NOT EXISTS { ?u ?ufp ?uv1, ?uv2 . FILTER(?uv1 != ?uv2) FILTER(?ufp IN (reo:status, reo:impactLevel)) }
+     FILTER NOT EXISTS { ?u rdf:type/rdfs:subClassOf* ?uroot . FILTER(?uroot IN (reo:Actor, reo:Goal, reo:DomainConcept, reo:Constraint, reo:Context, reo:Interaction, reo:Action, reo:DomainProperty, reo:DomainInvariant)) } OPTIONAL { ?u reo:status ?st } FILTER(STR(?st) = "unvalidated") }""" ] ;
+  sh:sparql [ a sh:SPARQLConstraint ; sh:prefixes ob: ; sh:severity sh:Violation ;
+    sh:message "[H] O8-blocking-refuted" ;
+    sh:select """SELECT DISTINCT $this (?u AS ?value) WHERE { ?u rdf:type/rdfs:subClassOf* reo:Uncertainty . ?u reo:blocks ?lg . $this reo:hasSeedGoal ?s0 . ?s0 reo:refines* ?lg . ?lg rdf:type/rdfs:subClassOf* reo:Goal . FILTER NOT EXISTS { ?u ?ufp ?uv1, ?uv2 . FILTER(?uv1 != ?uv2) FILTER(?ufp IN (reo:status, reo:impactLevel)) }
+     FILTER NOT EXISTS { ?u rdf:type/rdfs:subClassOf* ?uroot . FILTER(?uroot IN (reo:Actor, reo:Goal, reo:DomainConcept, reo:Constraint, reo:Context, reo:Interaction, reo:Action, reo:DomainProperty, reo:DomainInvariant)) } OPTIONAL { ?u reo:status ?st } FILTER(STR(?st) = "rejected") }""" ] ;
+  sh:sparql [ a sh:SPARQLConstraint ; sh:prefixes ob: ; sh:severity sh:Violation ;
+    sh:message "[U] O8-blocking-unreadable" ;
+    sh:select """SELECT DISTINCT $this (?u AS ?value) WHERE { ?u rdf:type/rdfs:subClassOf* reo:Uncertainty . ?u reo:blocks ?lg . $this reo:hasSeedGoal ?s0 . ?s0 reo:refines* ?lg . ?lg rdf:type/rdfs:subClassOf* reo:Goal . FILTER NOT EXISTS { ?u ?ufp ?uv1, ?uv2 . FILTER(?uv1 != ?uv2) FILTER(?ufp IN (reo:status, reo:impactLevel)) }
+     FILTER NOT EXISTS { ?u rdf:type/rdfs:subClassOf* ?uroot . FILTER(?uroot IN (reo:Actor, reo:Goal, reo:DomainConcept, reo:Constraint, reo:Context, reo:Interaction, reo:Action, reo:DomainProperty, reo:DomainInvariant)) } OPTIONAL { ?u reo:status ?st } FILTER(!BOUND(?st) || !(STR(?st) IN ("unvalidated", "validated", "rejected"))) }""" ] ;
+  sh:sparql [ a sh:SPARQLConstraint ; sh:prefixes ob: ; sh:severity sh:Warning ;
+    sh:message "[O] O8-affecting-open" ;
+    sh:select """SELECT DISTINCT $this (?u AS ?value) WHERE { ?u rdf:type/rdfs:subClassOf* reo:Uncertainty . ?u reo:affects ?ev . { { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf|reo:performsAction|reo:refersToConcept|reo:refersToProperty|reo:usesInteraction|reo:expectsInteractionSource) ?ev } UNION { $this reo:hasSeedGoal ?es . ?es reo:refines* ?ev . ?ev rdf:type/rdfs:subClassOf* reo:Goal }
+      UNION { $this reo:assessedInContext ?ev } UNION { 
+  { $this reo:declaresHardConstraint ?ev } UNION { $this reo:declaresSoftConstraint ?ev }
+  UNION { $this reo:assessedInContext ?ax . ?ax reo:hasActiveConstraint ?ev }
+  UNION { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf) ?aa .
+           ?aa rdf:type/rdfs:subClassOf* reo:Actor . ?aa reo:isSubjectTo ?ev }
+  UNION { $this reo:usesInteraction ?ai . ?ai rdf:type/rdfs:subClassOf* reo:Interaction . ?ai reo:governedBy ?ev }
+  UNION { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf|reo:performsAction|reo:refersToConcept|reo:refersToProperty|reo:usesInteraction|reo:expectsInteractionSource) ?ae . ?ev reo:appliesTo ?ae . ?ev rdf:type/rdfs:subClassOf* reo:Constraint }
+  UNION { $this reo:hasSeedGoal ?as0 . ?as0 reo:refines* ?ag . ?ag rdf:type/rdfs:subClassOf* reo:Goal .
+           ?ev reo:appliesTo ?ag . ?ev rdf:type/rdfs:subClassOf* reo:Constraint }
+ } } FILTER NOT EXISTS { ?u ?ufp ?uv1, ?uv2 . FILTER(?uv1 != ?uv2) FILTER(?ufp IN (reo:status, reo:impactLevel)) }
+     FILTER NOT EXISTS { ?u rdf:type/rdfs:subClassOf* ?uroot . FILTER(?uroot IN (reo:Actor, reo:Goal, reo:DomainConcept, reo:Constraint, reo:Context, reo:Interaction, reo:Action, reo:DomainProperty, reo:DomainInvariant)) } FILTER NOT EXISTS { ?u reo:blocks ?lg2 . $this reo:hasSeedGoal ?s2 . ?s2 reo:refines* ?lg2 . ?lg2 rdf:type/rdfs:subClassOf* reo:Goal } OPTIONAL { ?u reo:status ?st } OPTIONAL { ?u reo:impactLevel ?im } BIND(COALESCE(STR(?im), "high") AS ?imp) FILTER(STR(?st) = "unvalidated" && ?imp IN ("high", "critical")) }""" ] ;
+  sh:sparql [ a sh:SPARQLConstraint ; sh:prefixes ob: ; sh:severity sh:Info ;
+    sh:message "[S] O8-affecting-soft" ;
+    sh:select """SELECT DISTINCT $this (?u AS ?value) WHERE { ?u rdf:type/rdfs:subClassOf* reo:Uncertainty . ?u reo:affects ?ev . { { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf|reo:performsAction|reo:refersToConcept|reo:refersToProperty|reo:usesInteraction|reo:expectsInteractionSource) ?ev } UNION { $this reo:hasSeedGoal ?es . ?es reo:refines* ?ev . ?ev rdf:type/rdfs:subClassOf* reo:Goal }
+      UNION { $this reo:assessedInContext ?ev } UNION { 
+  { $this reo:declaresHardConstraint ?ev } UNION { $this reo:declaresSoftConstraint ?ev }
+  UNION { $this reo:assessedInContext ?ax . ?ax reo:hasActiveConstraint ?ev }
+  UNION { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf) ?aa .
+           ?aa rdf:type/rdfs:subClassOf* reo:Actor . ?aa reo:isSubjectTo ?ev }
+  UNION { $this reo:usesInteraction ?ai . ?ai rdf:type/rdfs:subClassOf* reo:Interaction . ?ai reo:governedBy ?ev }
+  UNION { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf|reo:performsAction|reo:refersToConcept|reo:refersToProperty|reo:usesInteraction|reo:expectsInteractionSource) ?ae . ?ev reo:appliesTo ?ae . ?ev rdf:type/rdfs:subClassOf* reo:Constraint }
+  UNION { $this reo:hasSeedGoal ?as0 . ?as0 reo:refines* ?ag . ?ag rdf:type/rdfs:subClassOf* reo:Goal .
+           ?ev reo:appliesTo ?ag . ?ev rdf:type/rdfs:subClassOf* reo:Constraint }
+ } } FILTER NOT EXISTS { ?u ?ufp ?uv1, ?uv2 . FILTER(?uv1 != ?uv2) FILTER(?ufp IN (reo:status, reo:impactLevel)) }
+     FILTER NOT EXISTS { ?u rdf:type/rdfs:subClassOf* ?uroot . FILTER(?uroot IN (reo:Actor, reo:Goal, reo:DomainConcept, reo:Constraint, reo:Context, reo:Interaction, reo:Action, reo:DomainProperty, reo:DomainInvariant)) } FILTER NOT EXISTS { ?u reo:blocks ?lg2 . $this reo:hasSeedGoal ?s2 . ?s2 reo:refines* ?lg2 . ?lg2 rdf:type/rdfs:subClassOf* reo:Goal } OPTIONAL { ?u reo:status ?st } OPTIONAL { ?u reo:impactLevel ?im } BIND(COALESCE(STR(?im), "high") AS ?imp) FILTER(STR(?st) = "unvalidated" && !(?imp IN ("high", "critical"))) }""" ] ;
+  sh:sparql [ a sh:SPARQLConstraint ; sh:prefixes ob: ; sh:severity sh:Violation ;
+    sh:message "[U] O8-affecting-unchecked" ;
+    sh:select """SELECT DISTINCT $this (?u AS ?value) WHERE { ?u rdf:type/rdfs:subClassOf* reo:Uncertainty . ?u reo:affects ?ev . { { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf|reo:performsAction|reo:refersToConcept|reo:refersToProperty|reo:usesInteraction|reo:expectsInteractionSource) ?ev } UNION { $this reo:hasSeedGoal ?es . ?es reo:refines* ?ev . ?ev rdf:type/rdfs:subClassOf* reo:Goal }
+      UNION { $this reo:assessedInContext ?ev } UNION { 
+  { $this reo:declaresHardConstraint ?ev } UNION { $this reo:declaresSoftConstraint ?ev }
+  UNION { $this reo:assessedInContext ?ax . ?ax reo:hasActiveConstraint ?ev }
+  UNION { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf) ?aa .
+           ?aa rdf:type/rdfs:subClassOf* reo:Actor . ?aa reo:isSubjectTo ?ev }
+  UNION { $this reo:usesInteraction ?ai . ?ai rdf:type/rdfs:subClassOf* reo:Interaction . ?ai reo:governedBy ?ev }
+  UNION { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf|reo:performsAction|reo:refersToConcept|reo:refersToProperty|reo:usesInteraction|reo:expectsInteractionSource) ?ae . ?ev reo:appliesTo ?ae . ?ev rdf:type/rdfs:subClassOf* reo:Constraint }
+  UNION { $this reo:hasSeedGoal ?as0 . ?as0 reo:refines* ?ag . ?ag rdf:type/rdfs:subClassOf* reo:Goal .
+           ?ev reo:appliesTo ?ag . ?ev rdf:type/rdfs:subClassOf* reo:Constraint }
+ } } FILTER NOT EXISTS { ?u ?ufp ?uv1, ?uv2 . FILTER(?uv1 != ?uv2) FILTER(?ufp IN (reo:status, reo:impactLevel)) }
+     FILTER NOT EXISTS { ?u rdf:type/rdfs:subClassOf* ?uroot . FILTER(?uroot IN (reo:Actor, reo:Goal, reo:DomainConcept, reo:Constraint, reo:Context, reo:Interaction, reo:Action, reo:DomainProperty, reo:DomainInvariant)) } FILTER NOT EXISTS { ?u reo:blocks ?lg2 . $this reo:hasSeedGoal ?s2 . ?s2 reo:refines* ?lg2 . ?lg2 rdf:type/rdfs:subClassOf* reo:Goal } OPTIONAL { ?u reo:status ?st } OPTIONAL { ?u reo:impactLevel ?im } BIND(COALESCE(STR(?im), "high") AS ?imp) FILTER(!BOUND(?st) || (STR(?st) != "unvalidated" && STR(?st) != "validated")) }""" ] ;
+  sh:sparql [ a sh:SPARQLConstraint ; sh:prefixes ob: ; sh:severity sh:Violation ;
+    sh:message "[U] O9-cycle" ;
+    sh:select """SELECT DISTINCT $this WHERE {  $this a reo:Requirement ; reo:hasSeedGoal ?s . ?s reo:refines* ?g .
+  ?g rdf:type/rdfs:subClassOf* reo:Goal . ?g reo:refines ?s .  }""" ] ;
+  sh:sparql [ a sh:SPARQLConstraint ; sh:prefixes ob: ; sh:severity sh:Violation ;
+    sh:message "[U] O9-conflict" ;
+    sh:select """SELECT DISTINCT $this (?e AS ?value) WHERE {  $this a reo:Requirement .
+ { { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf|reo:performsAction|reo:refersToConcept|reo:refersToProperty|reo:usesInteraction|reo:expectsInteractionSource) ?e } UNION { $this (reo:hasSeedGoal|reo:assessedInContext) ?e }
+      UNION { $this reo:hasSeedGoal ?cs . ?cs reo:refines* ?e . ?e rdf:type/rdfs:subClassOf* reo:Goal }
+      UNION { 
+  { $this reo:declaresHardConstraint ?e } UNION { $this reo:declaresSoftConstraint ?e }
+  UNION { $this reo:assessedInContext ?ax . ?ax reo:hasActiveConstraint ?e }
+  UNION { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf) ?aa .
+           ?aa rdf:type/rdfs:subClassOf* reo:Actor . ?aa reo:isSubjectTo ?e }
+  UNION { $this reo:usesInteraction ?ai . ?ai rdf:type/rdfs:subClassOf* reo:Interaction . ?ai reo:governedBy ?e }
+  UNION { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf|reo:performsAction|reo:refersToConcept|reo:refersToProperty|reo:usesInteraction|reo:expectsInteractionSource) ?ae . ?e reo:appliesTo ?ae . ?e rdf:type/rdfs:subClassOf* reo:Constraint }
+  UNION { $this reo:hasSeedGoal ?as0 . ?as0 reo:refines* ?ag . ?ag rdf:type/rdfs:subClassOf* reo:Goal .
+           ?e reo:appliesTo ?ag . ?e rdf:type/rdfs:subClassOf* reo:Constraint }
+ }
+      UNION { 
+  { $this reo:declaresHardConstraint ?c } UNION { $this reo:declaresSoftConstraint ?c }
+  UNION { $this reo:assessedInContext ?ax . ?ax reo:hasActiveConstraint ?c }
+  UNION { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf) ?aa .
+           ?aa rdf:type/rdfs:subClassOf* reo:Actor . ?aa reo:isSubjectTo ?c }
+  UNION { $this reo:usesInteraction ?ai . ?ai rdf:type/rdfs:subClassOf* reo:Interaction . ?ai reo:governedBy ?c }
+  UNION { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf|reo:performsAction|reo:refersToConcept|reo:refersToProperty|reo:usesInteraction|reo:expectsInteractionSource) ?ae . ?c reo:appliesTo ?ae . ?c rdf:type/rdfs:subClassOf* reo:Constraint }
+  UNION { $this reo:hasSeedGoal ?as0 . ?as0 reo:refines* ?ag . ?ag rdf:type/rdfs:subClassOf* reo:Goal .
+           ?c reo:appliesTo ?ag . ?c rdf:type/rdfs:subClassOf* reo:Constraint }
+ ?c reo:hasException ?e . ?c rdf:type/rdfs:subClassOf* reo:Constraint } }
+ { ?e ?fp ?v1, ?v2 . FILTER(?v1 != ?v2)
+    FILTER(?fp IN (reo:authorityLevel, reo:enforcementLevel, reo:validatorKey, reo:formalExpression,
+                   reo:status, reo:impactLevel, reo:hasSource, reo:hasTarget, reo:protocol, rdfs:label))
+    FILTER(?fp != rdfs:label || EXISTS { ?e rdf:type/rdfs:subClassOf* reo:Action }) }
+ UNION { ?e rdf:type/rdfs:subClassOf* ?root1 . ?e rdf:type/rdfs:subClassOf* ?root2 .
+          FILTER(?root1 IN (reo:Actor, reo:Goal, reo:DomainConcept, reo:Constraint, reo:Context, reo:Uncertainty, reo:Interaction, reo:Action, reo:DomainProperty, reo:DomainInvariant))
+          FILTER(?root2 IN (reo:Actor, reo:Goal, reo:DomainConcept, reo:Constraint, reo:Context, reo:Uncertainty, reo:Interaction, reo:Action, reo:DomainProperty, reo:DomainInvariant))
+          FILTER(?root1 != ?root2) }
+ }""" ] ;
+  sh:sparql [ a sh:SPARQLConstraint ; sh:prefixes ob: ; sh:severity sh:Violation ;
+    sh:message "[U] O9-conflict-premise" ;
+    sh:select """SELECT DISTINCT $this (?u AS ?value) WHERE {  $this a reo:Requirement .
+ ?u rdf:type/rdfs:subClassOf* reo:Uncertainty .
+ { ?u reo:blocks ?lg . $this reo:hasSeedGoal ?s0 . ?s0 reo:refines* ?lg . ?lg rdf:type/rdfs:subClassOf* reo:Goal . } UNION { ?u reo:affects ?ev . { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf|reo:performsAction|reo:refersToConcept|reo:refersToProperty|reo:usesInteraction|reo:expectsInteractionSource) ?ev } UNION { $this reo:hasSeedGoal ?es . ?es reo:refines* ?ev . ?ev rdf:type/rdfs:subClassOf* reo:Goal }
+      UNION { $this reo:assessedInContext ?ev } UNION { 
+  { $this reo:declaresHardConstraint ?ev } UNION { $this reo:declaresSoftConstraint ?ev }
+  UNION { $this reo:assessedInContext ?ax . ?ax reo:hasActiveConstraint ?ev }
+  UNION { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf) ?aa .
+           ?aa rdf:type/rdfs:subClassOf* reo:Actor . ?aa reo:isSubjectTo ?ev }
+  UNION { $this reo:usesInteraction ?ai . ?ai rdf:type/rdfs:subClassOf* reo:Interaction . ?ai reo:governedBy ?ev }
+  UNION { $this (reo:hasResponsibleActor|reo:requiresAuthorityOf|reo:performsAction|reo:refersToConcept|reo:refersToProperty|reo:usesInteraction|reo:expectsInteractionSource) ?ae . ?ev reo:appliesTo ?ae . ?ev rdf:type/rdfs:subClassOf* reo:Constraint }
+  UNION { $this reo:hasSeedGoal ?as0 . ?as0 reo:refines* ?ag . ?ag rdf:type/rdfs:subClassOf* reo:Goal .
+           ?ev reo:appliesTo ?ag . ?ev rdf:type/rdfs:subClassOf* reo:Constraint }
+ } }
+ { ?u ?fp ?v1, ?v2 . FILTER(?v1 != ?v2) FILTER(?fp IN (reo:status, reo:impactLevel)) }
+ UNION { ?u rdf:type/rdfs:subClassOf* ?root2 .
+          FILTER(?root2 IN (reo:Actor, reo:Goal, reo:DomainConcept, reo:Constraint, reo:Context, reo:Interaction, reo:Action, reo:DomainProperty, reo:DomainInvariant)) }
+ }""" ] .
