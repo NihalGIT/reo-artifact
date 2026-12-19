@@ -1,7 +1,6 @@
 # REO v1.0.0 — RE-Environment Ontology and EC-RE reference checker
 
-Replication package of *Environment Engineering for Requirements Engineering: The REO Ontology
-and an Executable Acceptance Contract* (IEEE Access). REO v1.0.0 is the artifact presented and
+Replication package of *Environment-Centric Requirements Engineering: The REO Ontology, an Executable Acceptance Contract, and Read-Set Traces* (IEEE Access). REO v1.0.0 is the artifact presented and
 evaluated in that article.
 
 REO models the socio-technical environment of a system as seven typed views (actors, goals, domain
