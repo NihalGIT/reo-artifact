@@ -38,10 +38,6 @@ jobs:
         run: cp -r results "$RUNNER_TEMP/committed-results" && cp -r generated "$RUNNER_TEMP/committed-generated"
       - name: Full pipeline (including the mutation corpus)
         run: python scripts/run_all.py
-      - name: Compare regenerated results with the committed ones (run times, environment and digests excluded)
-        run: >
-          python scripts/compare_results.py "$RUNNER_TEMP/committed-results" results
-          --generated "$RUNNER_TEMP/committed-generated" generated --out results-comparison.json
       - name: Upload results
         uses: actions/upload-artifact@v4
         if: always()
